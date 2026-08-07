@@ -9,7 +9,7 @@ import type {
 	AgentToolUpdateCallback,
 } from "@oh-my-pi/pi-agent-core";
 import type { CredentialDisabledEvent, ImageContent, Model, ProviderResponseMetadata } from "@oh-my-pi/pi-ai";
-import type { KeyId } from "@oh-my-pi/pi-tui";
+import { canonicalKeyId, type KeyId } from "@oh-my-pi/pi-tui";
 import { logger } from "@oh-my-pi/pi-utils";
 import type { ModelRegistry } from "../../config/model-registry";
 import type { Settings } from "../../config/settings";
@@ -716,13 +716,26 @@ export class ExtensionRunner {
 		enter: true,
 	};
 
+	// `getShortcuts()` matches on the canonical chord id, so the table above is
+	// projected through `canonicalKeyId`. That keeps every declared spelling live
+	// (`shift+ctrl+p` canonicalizes to `ctrl+shift+p`) and rejects the alternate
+	// spellings of the same chord — `Option+M`, `⌥+m` — which the editor would
+	// otherwise let shadow the built-in, since it builds its match keys the same way.
+	static readonly #RESERVED_CANONICAL_SHORTCUTS = new Set(
+		Object.keys(ExtensionRunner.#RESERVED_SHORTCUTS).map(canonicalKeyId),
+	);
+
 	getShortcuts(): Map<KeyId, ExtensionShortcut> {
 		const allShortcuts = new Map<KeyId, ExtensionShortcut>();
 		for (const ext of this.extensions) {
 			for (const [key, shortcut] of ext.shortcuts) {
-				const normalizedKey = key.toLowerCase() as KeyId;
+				// Lowercase first, as every other canonicalization site does: a bare
+				// uppercase base letter would otherwise be promoted to Shift, turning
+				// `Ctrl+C` into an unreserved `ctrl+shift+c` and `Alt+K` into a chord
+				// that never fires.
+				const normalizedKey = canonicalKeyId(key.toLowerCase()) as KeyId;
 
-				if (ExtensionRunner.#RESERVED_SHORTCUTS[normalizedKey]) {
+				if (ExtensionRunner.#RESERVED_CANONICAL_SHORTCUTS.has(normalizedKey)) {
 					logger.warn("Extension shortcut conflicts with built-in shortcut", {
 						key,
 						extensionPath: shortcut.extensionPath,

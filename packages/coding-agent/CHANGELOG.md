@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Changed key hints on macOS to use the modifier glyphs printed on the physical keys: `/hotkeys`, the pending-message and tree-selector hints, and the sign-in copy hint render `alt` as `⌥` and `super` as `⌘` (`⌥+P`, `⌘+V`). Only the macOS labels change — the hints every other platform renders are byte-identical to before. `keybindings.yml` accepts every spelling of a modifier (`⌥`/`Option`/`Alt`, `⌘`/`Cmd`/`Command`/`Super`) so a chord copied out of the UI resolves to the binding it came from; that spelling tolerance, and the chord-parsing fixes below, apply on every platform.
+
+### Fixed
+
+- Fixed the extension reserved-shortcut guard comparing the chord exactly as the extension wrote it, so a reserved built-in could be claimed by spelling the same chord differently — `ctrl+shift+p` slipped past the `shift+ctrl+p` entry, and any `Option`/`⌘` spelling would have too. Since the editor builds its match keys from the canonical id, those all really did shadow the built-in. The lookup now canonicalizes both the incoming chord and the declared table, so every listed spelling stays live and its alternates are rejected.
+- Fixed keybinding conflict detection missing two actions that claim the same chord under different spellings (`alt+x` versus `Option+x`): claims are now keyed by canonical id, so the collision is reported instead of one binding silently shadowing the other.
+- Fixed a chord bound with an alternate modifier spelling collapsing to its bare base key in components that match `getKeys()` output directly. Key normalization only lowercased, so `app.agents.hub: ⌥+A` reached the native matcher — which knows only `ctrl`/`shift`/`super`/`alt` — as an unrecognized modifier plus `a`, making the plain letter `a` close the agent hub while `Alt+A` did nothing. Normalization now folds every modifier onto its canonical name while keeping the authored order the UI label depends on.
+- Fixed key-hint rendering resolving chord parts through `Object.prototype`, so a binding on a key named `constructor` or `toString` printed a function's native-code text instead of the key name.
+
 ## [17.2.7] - 2026-08-03
 
 ### Changed
